@@ -33,6 +33,8 @@ export const lightPalette = {
   /** Good news in text, such as "In stock"; lighter than `brand` in the dark theme so it reads on `surface`. */
   positive: '#1B5E35',
   inkDark: '#141613',
+  /** Behind a dialog, dimming the screen under it. */
+  scrim: 'rgba(0,0,0,0.5)',
 } as const;
 
 export type PaletteColor = keyof typeof lightPalette;
@@ -67,6 +69,7 @@ export const darkPalette: Palette = {
   badge: '#E5533C',
   positive: '#7CC17F',
   inkDark: '#0A0B09',
+  scrim: 'rgba(0,0,0,0.7)',
 };
 
 /** The light palette, for code outside React (static tint tables below). Components read `useTheme().palette`. */

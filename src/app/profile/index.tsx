@@ -1,15 +1,15 @@
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Platform, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { StatusBar } from 'expo-status-bar';
 
-import { useDeleteAccount } from '@/api/customer';
 import { errorMessage } from '@/api/errors';
 import { queryClient } from '@/api/query-client';
 import { CenteredRings } from '@/components/home/header-rings';
+import { DeleteAccountDialog } from '@/components/profile/delete-account-dialog';
 import { MenuCard, MenuRow, QuickTile, RadioRow } from '@/components/profile/menu';
 import { AppText } from '@/components/ui/app-text';
 import { Icon, type IconName } from '@/components/ui/icon';
@@ -51,7 +51,7 @@ export default function ProfileScreen() {
     queryClient.clear();
   }
 
-  const deleteAccount = useDeleteAccount();
+  const [deleting, setDeleting] = useState(false);
   const [testing, setTesting] = useState(false);
 
   async function testAlerts() {
@@ -63,27 +63,6 @@ export default function ProfileScreen() {
     } finally {
       setTesting(false);
     }
-  }
-
-  function confirmDelete() {
-    const title = 'Delete your account?';
-    const body =
-      'Your profile, addresses and sign-in are deleted for good. Past orders are kept for our records without your address. This cannot be undone.';
-    const run = () =>
-      deleteAccount.mutate(undefined, {
-        onSuccess: signOut,
-        onError: (error) => showToast(errorMessage(error, 'Could not delete your account. Try again.')),
-      });
-
-    // Alert.alert is a no-op on web, so ask with the browser's own dialog there.
-    if (Platform.OS === 'web') {
-      if (window.confirm(`${title}\n\n${body}`)) run();
-      return;
-    }
-    Alert.alert(title, body, [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Delete', style: 'destructive', onPress: run },
-    ]);
   }
 
   function shareApp() {
@@ -178,11 +157,7 @@ export default function ProfileScreen() {
           {customer ? (
             <MenuCard>
               <MenuRow icon="log-out" label="Log out" onPress={signOut} />
-              <MenuRow
-                icon="trash-2"
-                label={deleteAccount.isPending ? 'Deleting account…' : 'Delete account'}
-                onPress={deleteAccount.isPending ? () => {} : confirmDelete}
-              />
+              <MenuRow icon="trash-2" label="Delete account" onPress={() => setDeleting(true)} />
             </MenuCard>
           ) : null}
         </View>
@@ -206,6 +181,14 @@ export default function ProfileScreen() {
         <Icon name="arrow-left" size={22} color="onBrand" />
       </Pressable>
 
+      {customer ? (
+        <DeleteAccountDialog
+          visible={deleting}
+          phoneNumber={customer.phoneNumber}
+          onClose={() => setDeleting(false)}
+          onDeleted={() => void signOut()}
+        />
+      ) : null}
       <Toast message={toast} />
     </View>
   );

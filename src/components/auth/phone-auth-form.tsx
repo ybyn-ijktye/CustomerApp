@@ -1,5 +1,5 @@
 import { Link, router, Stack, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -19,7 +19,7 @@ import { setCredentials } from '@/store/slices/auth-slice';
 import { makeStyles } from '@/theme/theme-provider';
 
 /** How long after a code is sent before another can be asked for. */
-const RESEND_AFTER_MS = 30_000;
+const RESEND_AFTER_MS = 60_000;
 
 /** 27 → "0:27". */
 const formatWait = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
@@ -48,8 +48,19 @@ export function PhoneAuthForm({ mode }: { mode: 'signup' | 'signin' }) {
   // When the last code went out, so "Resend OTP" waits a while (Firebase also limits how often it texts).
   const [sentAt, setSentAt] = useState(0);
   const [resent, setResent] = useState(false);
+  /** The code came from the SMS by itself (Android's SMS Retriever), not from the keyboard. */
+  const [autoRead, setAutoRead] = useState(false);
   const now = useNow(1000);
   const resendIn = Math.max(0, Math.ceil((sentAt + RESEND_AFTER_MS - now) / 1000));
+
+  // Android read the OTP SMS: fill the code in and sign in with it, as if it had been typed.
+  const fillReadCode = useEffectEvent((read: string) => {
+    if (busy) return;
+    setCode(read);
+    setAutoRead(true);
+    void verifyCode(read);
+  });
+  useEffect(() => challenge?.onCodeRead?.((read) => fillReadCode(read)), [challenge]);
 
   const signingUp = mode === 'signup';
   const phoneValid = /^[6-9]\d{9}$/.test(phone);
@@ -69,6 +80,7 @@ export function PhoneAuthForm({ mode }: { mode: 'signup' | 'signin' }) {
     const resending = challenge !== null;
     setError(null);
     setResent(false);
+    setAutoRead(false);
     setBusy(true);
     try {
       setChallenge(await sendOtp(`+91${phone}`));
@@ -82,12 +94,12 @@ export function PhoneAuthForm({ mode }: { mode: 'signup' | 'signin' }) {
     }
   }
 
-  async function verifyCode() {
+  async function verifyCode(entered: string = code) {
     if (!challenge) return;
     setError(null);
     setBusy(true);
     try {
-      const idToken = await challenge.confirm(code);
+      const idToken = await challenge.confirm(entered);
       const res = await firebaseLogin.mutateAsync({ idToken });
       dispatch(
         setCredentials({
@@ -110,7 +122,9 @@ export function PhoneAuthForm({ mode }: { mode: 'signup' | 'signin' }) {
   }
 
   const intro = challenge
-    ? `Enter the 6-digit OTP sent to +91 ${phone}.`
+    ? autoRead
+      ? `OTP read from the SMS to +91 ${phone}. Signing you in…`
+      : `Enter the 6-digit OTP sent to +91 ${phone}. On Android it fills in by itself when the SMS arrives.`
     : signingUp
       ? 'Sign up with your phone number to order and track deliveries.'
       : 'Use your phone number to order and track deliveries.';
@@ -145,9 +159,13 @@ export function PhoneAuthForm({ mode }: { mode: 'signup' | 'signin' }) {
           <TextField
             label="One-time password (OTP)"
             value={code}
-            onChangeText={(text) => setCode(text.replace(/\D/g, '').slice(0, 6))}
+            onChangeText={(text) => {
+              setCode(text.replace(/\D/g, '').slice(0, 6));
+              setAutoRead(false);
+            }}
             keyboardType="number-pad"
             autoComplete="sms-otp"
+            textContentType="oneTimeCode"
             maxLength={6}
           />
         ) : (

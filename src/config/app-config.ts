@@ -5,13 +5,14 @@
 
 export const appConfig = {
   /**
-   * Backend base URL (set EXPO_PUBLIC_API_URL). `localhost` only reaches the dev machine from the
-   * iOS simulator; use http://10.0.2.2:8080/api on the Android emulator and the machine's LAN IP
-   * (http://192.168.x.x:8080/api) on a physical device.
+   * Development: EXPO_PUBLIC_API_URL. `localhost` only reaches the dev machine from the iOS simulator;
+   * use http://10.0.2.2:8000/api on the Android emulator and the machine's LAN IP on a physical device.
+   * Release builds: the production localMart-BE on Cloud Run, unless EXPO_PUBLIC_PRODUCTION_API_URL overrides it.
+   * Never the development URL, which is usually localhost and unreachable from a customer's phone.
    */
   apiUrl: __DEV__
     ? (process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8000/api')
-    : (process.env.EXPO_PUBLIC_PRODUCTION_API_URL ?? process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8000/api'),
+    : (process.env.EXPO_PUBLIC_PRODUCTION_API_URL ?? 'https://localmart-be-ns45nqrc3a-el.a.run.app/api'),
   currencySymbol: '₹',
   locale: 'en-IN',
   /** PLACEHOLDER: free-delivery threshold should come from remote config. */

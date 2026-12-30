@@ -116,10 +116,13 @@ export function useUpdateProfile() {
   });
 }
 
-/** Deletes the account and its personal data. The server refuses (409) while an order is in progress. */
+/**
+ * Deletes the account and its personal data. `idToken` is from a phone-OTP sign-in just now: the server
+ * refuses (403) a stale one or another number's, and (409) while an order is in progress.
+ */
 export function useDeleteAccount() {
   return useMutation({
-    mutationFn: async () => apiRequest<Envelope<null>>('/customers/me', { method: 'DELETE' }),
+    mutationFn: async (body: { idToken: string }) => apiRequest<Envelope<null>>('/customers/me', { method: 'DELETE', body }),
   });
 }
 
